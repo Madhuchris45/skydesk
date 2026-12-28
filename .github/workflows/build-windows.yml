@@ -18,6 +18,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.24"
+          cache: false
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -39,15 +40,7 @@ jobs:
 
   package-windows:
     needs: build-native-and-test
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x64
-            runner: windows-latest
-          - arch: arm64
-            runner: windows-11-arm
-    runs-on: ${{ matrix.runner }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -59,8 +52,8 @@ jobs:
           node-version: "22"
           cache: "npm"
       - run: npm ci || npm install
-      - name: Build & Package Windows ${{ matrix.arch }}
-        run: npm run dist:win:${{ matrix.arch }}
+      - name: Build & Package Windows (x64 + ARM64 NSIS & Portable)
+        run: npm run build && npx electron-builder --win --x64 --arm64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - name: Show generated installers
@@ -68,7 +61,7 @@ jobs:
         run: Get-ChildItem -Path release -File | Select-Object Name, Length
       - uses: actions/upload-artifact@v4
         with:
-          name: SkyDesk-win-${{ matrix.arch }}
+          name: SkyDesk-windows-installers
           path: |
             release/*.exe
             release/*.blockmap
@@ -81,18 +74,30 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: artifacts
+          name: SkyDesk-windows-installers
+          path: release
       - name: Publish GitHub Release with x64 & ARM64 installers
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
-          FILES=$(find artifacts -type f \( -name "*.exe" -o -name "*.yml" -o -name "*.blockmap" \))
+          ls -lh release/
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" $FILES --clobber
+            gh release upload "$TAG" release/* --clobber
           else
-            gh release create "$TAG" $FILES \
+            cat > /tmp/notes.md <<EOF
+          Skydive-class BYOK desktop automation for Windows **x64** and **ARM64**.
+
+          **Pick your installer:**
+          - **Intel / AMD 64-bit Windows:** \`SkyDesk-1.0.0-win-x64-setup.exe\` (or \`SkyDesk-1.0.0-portable-win-x64.exe\`)
+          - **ARM64 / Snapdragon Windows:** \`SkyDesk-1.0.0-win-arm64-setup.exe\` (or \`SkyDesk-1.0.0-portable-win-arm64.exe\`)
+          - **Universal (x64 + ARM64):** \`SkyDesk-1.0.0-win-setup.exe\`
+
+          Supports OpenAI, Google Gemini, Anthropic Claude, unlimited Custom API Connectors (OpenRouter, Groq, xAI, Azure, Ollama, LM Studio, private gateways), External Webhook/Tool Connectors, and 40 world languages (including RTL).
+          EOF
+            sed -i 's/^          //' /tmp/notes.md
+            gh release create "$TAG" release/* \
               --title "SkyDesk $TAG — Windows (x64 & ARM64)" \
-              --notes "Skydive-class BYOK desktop automation for Windows x64 and ARM64. Supports OpenAI, Google Gemini, Anthropic Claude, unlimited Custom API Connectors, external Webhook/Tool Connectors, and 40 world languages (with RTL)."
+              --notes-file /tmp/notes.md
           fi
