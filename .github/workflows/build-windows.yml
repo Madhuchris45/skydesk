@@ -83,8 +83,8 @@ jobs:
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
           ls -lh release/
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release/* --clobber
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" -R "$GITHUB_REPOSITORY" release/* --clobber
           else
             printf '%s\n' \
               'Skydive-class BYOK desktop automation for Windows **x64** and **ARM64**.' \
@@ -96,7 +96,7 @@ jobs:
               '' \
               'Supports OpenAI, Google Gemini, Anthropic Claude, unlimited Custom API Connectors (OpenRouter, Groq, xAI, Azure, Ollama, LM Studio, private gateways), External Webhook/Tool Connectors, and 40 world languages (including RTL).' \
               > /tmp/notes.md
-            gh release create "$TAG" release/* \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" release/* \
               --title "SkyDesk $TAG — Windows (x64 & ARM64)" \
               --notes-file /tmp/notes.md
           fi
