@@ -1,0 +1,44 @@
+appId: com.skydesk.desktop
+productName: SkyDesk
+copyright: Copyright © 2026 SkyDesk Contributors
+asar: true
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist-main/**/*
+  - dist-renderer/**/*
+  - package.json
+
+extraResources:
+  - from: bin/skydesk-input-x64.exe
+    to: bin/skydesk-input-x64.exe
+  - from: bin/skydesk-input-arm64.exe
+    to: bin/skydesk-input-arm64.exe
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+        - arm64
+    - target: portable
+      arch:
+        - x64
+        - arm64
+  artifactName: "${productName}-${version}-win-${arch}-setup.${ext}"
+  requestedExecutionLevel: asInvoker
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: SkyDesk
+
+portable:
+  artifactName: "${productName}-${version}-portable-win-${arch}.exe"

@@ -1,0 +1,98 @@
+name: Build Windows (x64 & ARM64)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-native-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - name: Test & Cross-Compile Go Win32 Input Helper (x64 + ARM64)
+        run: bash scripts/build-win-input.sh
+      - name: Install dependencies, build, typecheck & run full test suite
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: |
+          npm ci || npm install
+          npm run typecheck
+          npm run build
+          npm test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win-input-binaries
+          path: bin/skydesk-input-*.exe
+
+  package-windows:
+    needs: build-native-and-test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+          - arch: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: win-input-binaries
+          path: bin
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci || npm install
+      - name: Build & Package Windows ${{ matrix.arch }}
+        run: npm run dist:win:${{ matrix.arch }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Show generated installers
+        shell: pwsh
+        run: Get-ChildItem -Path release -File | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkyDesk-win-${{ matrix.arch }}
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/latest*.yml
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package-windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish GitHub Release with x64 & ARM64 installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          FILES=$(find artifacts -type f \( -name "*.exe" -o -name "*.yml" -o -name "*.blockmap" \))
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" $FILES --clobber
+          else
+            gh release create "$TAG" $FILES \
+              --title "SkyDesk $TAG — Windows (x64 & ARM64)" \
+              --notes "Skydive-class BYOK desktop automation for Windows x64 and ARM64. Supports OpenAI, Google Gemini, Anthropic Claude, unlimited Custom API Connectors, external Webhook/Tool Connectors, and 40 world languages (with RTL)."
+          fi
