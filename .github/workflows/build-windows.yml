@@ -86,17 +86,16 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release/* --clobber
           else
-            cat > /tmp/notes.md <<EOF
-          Skydive-class BYOK desktop automation for Windows **x64** and **ARM64**.
-
-          **Pick your installer:**
-          - **Intel / AMD 64-bit Windows:** \`SkyDesk-1.0.0-win-x64-setup.exe\` (or \`SkyDesk-1.0.0-portable-win-x64.exe\`)
-          - **ARM64 / Snapdragon Windows:** \`SkyDesk-1.0.0-win-arm64-setup.exe\` (or \`SkyDesk-1.0.0-portable-win-arm64.exe\`)
-          - **Universal (x64 + ARM64):** \`SkyDesk-1.0.0-win-setup.exe\`
-
-          Supports OpenAI, Google Gemini, Anthropic Claude, unlimited Custom API Connectors (OpenRouter, Groq, xAI, Azure, Ollama, LM Studio, private gateways), External Webhook/Tool Connectors, and 40 world languages (including RTL).
-          EOF
-            sed -i 's/^          //' /tmp/notes.md
+            printf '%s\n' \
+              'Skydive-class BYOK desktop automation for Windows **x64** and **ARM64**.' \
+              '' \
+              '**Pick your installer:**' \
+              '- **Intel / AMD 64-bit Windows:** `SkyDesk-1.0.0-win-x64-setup.exe` (or `SkyDesk-1.0.0-portable-win-x64.exe`)' \
+              '- **ARM64 / Snapdragon Windows:** `SkyDesk-1.0.0-win-arm64-setup.exe` (or `SkyDesk-1.0.0-portable-win-arm64.exe`)' \
+              '- **Universal (x64 + ARM64):** `SkyDesk-1.0.0-win-setup.exe`' \
+              '' \
+              'Supports OpenAI, Google Gemini, Anthropic Claude, unlimited Custom API Connectors (OpenRouter, Groq, xAI, Azure, Ollama, LM Studio, private gateways), External Webhook/Tool Connectors, and 40 world languages (including RTL).' \
+              > /tmp/notes.md
             gh release create "$TAG" release/* \
               --title "SkyDesk $TAG — Windows (x64 & ARM64)" \
               --notes-file /tmp/notes.md
